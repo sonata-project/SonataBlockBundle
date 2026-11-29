@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Sonata\BlockBundle\Tests\DependencyInjection;
 
 use Matthias\SymfonyDependencyInjectionTest\PhpUnit\AbstractExtensionTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Sonata\BlockBundle\DependencyInjection\SonataBlockExtension;
 
 final class SonataBlockExtensionTest extends AbstractExtensionTestCase
@@ -38,6 +39,30 @@ final class SonataBlockExtensionTest extends AbstractExtensionTestCase
         $this->load();
 
         $this->assertContainerBuilderHasService('sonata.block.service.menu');
+    }
+
+    /**
+     * @return iterable<string, array{bool, array<string, mixed>, bool}>
+     */
+    public static function provideProfilerCases(): iterable
+    {
+        yield 'default without debug' => [false, [], false];
+        yield 'default with debug' => [true, [], true];
+        yield 'explicitly disabled with debug' => [true, ['profiler' => ['enabled' => false]], false];
+        yield 'explicitly enabled without debug' => [false, ['profiler' => ['enabled' => true]], true];
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    #[DataProvider('provideProfilerCases')]
+    public function testProfiler(bool $debug, array $config, bool $expectDataCollector): void
+    {
+        $this->setParameter('kernel.bundles', []);
+        $this->setParameter('kernel.debug', $debug);
+        $this->load($config);
+
+        static::assertSame($expectDataCollector, $this->container->hasDefinition('sonata.block.data_collector'));
     }
 
     protected function getContainerExtensions(): array
