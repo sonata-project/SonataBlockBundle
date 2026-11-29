@@ -45,6 +45,10 @@ final class TweakCompilerPass implements CompilerPassInterface
             // Register blocks dynamically
             if (!\array_key_exists($id, $blocks)) {
                 $blocks[$id] = $settings;
+            } elseif ([] === $this->getContextFromTags($tags) && [] !== ($blocks[$id]['contexts'] ?? [])) {
+                // Contexts configured in "sonata_block.blocks.<id>.contexts" apply to services whose tag does not
+                // define a context. A context defined in the tag (e.g. for internal blocks of a bundle) still wins.
+                $settings['contexts'] = $blocks[$id]['contexts'];
             }
             if (!\in_array($id, $blockTypes, true)) {
                 $blockTypes[] = $id;
