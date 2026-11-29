@@ -100,7 +100,7 @@ final class BlockContextManager implements BlockContextManagerInterface
         return new BlockContext($block, $settings);
     }
 
-    private function configureSettings(OptionsResolver $optionsResolver, BlockInterface $block): void
+    private function configureSettings(OptionsResolver $optionsResolver): void
     {
         // defaults for all blocks
         $optionsResolver->setDefaults([
@@ -112,8 +112,16 @@ final class BlockContextManager implements BlockContextManagerInterface
         $optionsResolver
             ->addAllowedTypes('attr', 'array')
             ->addAllowedTypes('template', 'string');
+    }
 
-        // add type and class settings for block
+    /**
+     * Adds the settings configured by type and class ("sonata_block.blocks" and "sonata_block.blocks_by_class").
+     *
+     * This must happen after the block service configured its settings, otherwise the defaults
+     * of the block service would override the configured settings.
+     */
+    private function configureSettingsFromConfiguration(OptionsResolver $optionsResolver, BlockInterface $block): void
+    {
         $class = $block::class;
         // Legacy Doctrine proxies prepend a namespace ending in "\\__CG__\\" to the original class name.
         $proxyMarker = strrpos($class, '\\__CG__\\');
@@ -134,10 +142,12 @@ final class BlockContextManager implements BlockContextManagerInterface
     {
         $optionsResolver = new OptionsResolver();
 
-        $this->configureSettings($optionsResolver, $block);
+        $this->configureSettings($optionsResolver);
 
         $service = $this->blockService->get($block);
         $service->configureSettings($optionsResolver);
+
+        $this->configureSettingsFromConfiguration($optionsResolver, $block);
 
         return $optionsResolver->resolve($settings);
     }
