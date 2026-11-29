@@ -21,12 +21,28 @@ use Sonata\BlockBundle\Form\Mapper\FormMapper;
 use Sonata\BlockBundle\Model\Block;
 use Sonata\BlockBundle\Model\BlockInterface;
 use Sonata\BlockBundle\Test\BlockServiceTestCase;
+use Sonata\BlockBundle\Tests\Fixtures\Stream\FakeHttpStreamWrapper;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
 #[AllowMockObjectsWithoutExpectations]
 final class RssBlockServiceTest extends BlockServiceTestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // no real network request in tests, the fake server does not return a valid feed
+        FakeHttpStreamWrapper::register('<html><body>Not a feed</body></html>');
+    }
+
+    protected function tearDown(): void
+    {
+        FakeHttpStreamWrapper::restore();
+
+        parent::tearDown();
+    }
+
     /**
      * only test if the API is not broken.
      */
