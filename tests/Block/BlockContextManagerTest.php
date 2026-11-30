@@ -21,10 +21,12 @@ use Sonata\BlockBundle\Block\BlockContextManager;
 use Sonata\BlockBundle\Block\BlockLoaderInterface;
 use Sonata\BlockBundle\Block\BlockServiceManagerInterface;
 use Sonata\BlockBundle\Block\Service\AbstractBlockService;
+use Sonata\BlockBundle\Block\Service\TextBlockService;
 use Sonata\BlockBundle\Model\Block;
 use Sonata\BlockBundle\Model\BlockInterface;
 use Sonata\BlockBundle\Tests\Fixtures\Block\__CG__\Sonata\BlockBundle\Model\Block as ProxyBlock;
 use Sonata\BlockBundle\Tests\Fixtures\Block\CustomBlock;
+use Twig\Environment;
 
 final class BlockContextManagerTest extends TestCase
 {
@@ -171,5 +173,49 @@ final class BlockContextManagerTest extends TestCase
         $blockContext = $manager->get($block);
 
         static::assertInstanceOf(BlockContextInterface::class, $blockContext);
+    }
+
+    public function testConfiguredSettingsOverrideDefaultsOfTheBlockService(): void
+    {
+        $manager = $this->createManagerForTextBlock();
+        $manager->addSettingsByType('sonata.block.service.text', ['content' => 'Configured by type'], true);
+
+        static::assertSame('Configured by type', $manager->get($this->createTextBlock())->getSetting('content'));
+    }
+
+    public function testConfiguredClassSettingsOverrideDefaultsOfTheBlockService(): void
+    {
+        $manager = $this->createManagerForTextBlock();
+        $manager->addSettingsByClass(Block::class, ['template' => 'configured.html.twig'], true);
+
+        static::assertSame('configured.html.twig', $manager->get($this->createTextBlock())->getSetting('template'));
+    }
+
+    public function testStoredSettingsOverrideConfiguredSettings(): void
+    {
+        $manager = $this->createManagerForTextBlock();
+        $manager->addSettingsByType('sonata.block.service.text', ['content' => 'Configured by type'], true);
+
+        $block = $this->createTextBlock();
+        $block->setSettings(['content' => 'Stored content']);
+
+        static::assertSame('Stored content', $manager->get($block)->getSetting('content'));
+    }
+
+    private function createManagerForTextBlock(): BlockContextManager
+    {
+        $blockServiceManager = static::createStub(BlockServiceManagerInterface::class);
+        $blockServiceManager->method('get')->willReturn(new TextBlockService(static::createStub(Environment::class)));
+
+        return new BlockContextManager(static::createStub(BlockLoaderInterface::class), $blockServiceManager);
+    }
+
+    private function createTextBlock(): Block
+    {
+        $block = new Block();
+        $block->setId(1);
+        $block->setType('sonata.block.service.text');
+
+        return $block;
     }
 }
