@@ -59,6 +59,12 @@ final class SonataBlockExtension extends Extension
         $configuration = $this->getConfiguration($configs, $container);
         $config = $processor->processConfiguration($configuration, $configs);
 
+        // Symfony resolves parameters in the given configs, but not in the default values of the config tree,
+        // so the default "%kernel.debug%" would stay a string and always enable the profiler.
+        if ('%kernel.debug%' === $config['profiler']['enabled'] && $container->hasParameter('kernel.debug')) {
+            $config['profiler']['enabled'] = (bool) $container->getParameter('kernel.debug');
+        }
+
         $loader = new PhpFileLoader($container, new FileLocator(__DIR__.'/../Resources/config'));
         $loader->load('block.php');
 
