@@ -85,4 +85,52 @@ final class TweakCompilerPassTest extends TestCase
         $pass = new TweakCompilerPass();
         $pass->process($this->container);
     }
+
+    public function testConfiguredContextsAreUsedForBlocksWithoutTagContext(): void
+    {
+        $this->assertBlockRegisteredWithContexts(
+            ['only_for_developers'],
+            [],
+            ['acme.block.service' => ['contexts' => ['only_for_developers'], 'templates' => [], 'settings' => []]]
+        );
+    }
+
+    public function testTagContextWinsOverConfiguredContexts(): void
+    {
+        // e.g. an internal block of another bundle, configured by the application only to change its settings
+        $this->assertBlockRegisteredWithContexts(
+            ['internal'],
+            ['context' => 'internal'],
+            ['acme.block.service' => ['contexts' => ['sonata_page_bundle'], 'templates' => [], 'settings' => ['foo' => 'bar']]]
+        );
+    }
+
+    public function testDefaultContextsAreUsedWithoutConfiguration(): void
+    {
+        $this->assertBlockRegisteredWithContexts(['sonata_page_bundle'], [], []);
+    }
+
+    /**
+     * @param string[]                            $expectedContexts
+     * @param array<string, mixed>                $tagAttributes
+     * @param array<string, array<string, mixed>> $blocksConfiguration
+     */
+    private function assertBlockRegisteredWithContexts(array $expectedContexts, array $tagAttributes, array $blocksConfiguration): void
+    {
+        $this->container->setParameter('sonata_blocks.default_contexts', ['sonata_page_bundle']);
+        $this->container->setParameter('sonata_block.blocks', $blocksConfiguration);
+        $this->container->setParameter('sonata_blocks.block_types', array_keys($blocksConfiguration));
+
+        $blockDefinition = new Definition();
+        $blockDefinition->addTag('sonata.block', $tagAttributes);
+
+        $managerDefinition = $this->createMock(Definition::class);
+        $managerDefinition->expects(static::once())->method('addMethodCall')
+            ->with('add', ['acme.block.service', 'acme.block.service', $expectedContexts]);
+
+        $this->container->setDefinition('acme.block.service', $blockDefinition);
+        $this->container->setDefinition('sonata.block.manager', $managerDefinition);
+
+        (new TweakCompilerPass())->process($this->container);
+    }
 }
